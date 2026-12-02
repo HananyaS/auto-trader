@@ -69,6 +69,19 @@ Owner sign-off: _pending_ · Spec: `docs/intraday_spec.md` v0.4 · Red-team: `do
 | Decision-rule power | P(PASS \| +0.25R) ≥ 70%; P(PASS \| null) ≤ 5% |
 | Planted edges | +0.15R, +0.25R, +0.40R; propagated to realized P&L (red-team F2) |
 
+## Round-2 resolutions (red-team R2-*)
+| Item | Decision |
+|---|---|
+| Bar timestamp convention (R2-1) | end-stamped, tz-naive US/Eastern; decision at t uses bars ≤ t, monitoring bars > t |
+| Target fill (R2-2) | high strictly > target |
+| Gap-through stop (R2-7) | fill at min(stop, bar open) on the bar path |
+| Walk-forward initial train | first of 7 equal contiguous chunks of research days; blocks 1–6 = OOS |
+| "Deflated Sharpe > 0" (R2-3) | DSR probability > 0.5 (i.e. SR > E[max SR] given logged trials); report ≥ 0.95 too |
+| Verdict logic (R2-4) | power < 0.70 or null > 0.05 ⇒ POWER_NOT_MET; < 150 signal days ⇒ INCONCLUSIVE; all pass ⇒ PASS; else power ≥ 0.80 ⇒ ESCALATE if any pre-cost monotonic feature, else STOP; else INCONCLUSIVE |
+| Planted edges (R2-6) | defined on NET R; converted trades keep their own cost |
+| Spread model | **uncalibrated placeholder** (`pipeline.default_spread_frac`) until the quote calibration sample exists; no real-data result may be read before calibration + validation (§77-78) |
+| Cost/risk burden (R2-5) | `cost_r` reported per candidate; median cost_r must be stated in RESEARCH_LOG before the first real run |
+
 ## Gate 0 (§2)
 | Parameter | Value |
 |---|---|

@@ -28,16 +28,26 @@ def plant_edge(
     if n == 0:
         return out, []
     needed = edge_r * n  # total R to add across the subset
-    eligible = subset[subset["r"] < target_r]
+    gross_col = "r_gross" if "r_gross" in subset.columns else "r"
+    eligible = subset[subset[gross_col] < target_r]
     rng = np.random.default_rng(seed)
     order = rng.permutation(eligible.index.to_numpy())
 
+    # Red-team R2-6: when ``r`` is net of costs, a converted trade keeps its own cost — set the
+    # GROSS outcome to the target and subtract the trade's cost, never paste a gross R into ``r``.
+    net = "r_gross" in out.columns
     added, converted = 0.0, []
     for idx in order:
         if added >= needed:
             break
-        gain = target_r - out.at[idx, "r"]
-        out.at[idx, "r"] = target_r
+        cost_r = float(out.at[idx, "r_gross"] - out.at[idx, "r"]) if net else 0.0
+        new_r = target_r - cost_r
+        gain = new_r - out.at[idx, "r"]
+        if gain <= 0:
+            continue
+        out.at[idx, "r"] = new_r
+        if net:
+            out.at[idx, "r_gross"] = target_r
         if "exit_reason" in out.columns:
             out.at[idx, "exit_reason"] = "target"
         added += gain

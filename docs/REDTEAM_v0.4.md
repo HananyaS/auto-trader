@@ -20,6 +20,17 @@ has a runnable test in `tests/intraday/` (synthetic data, no network).
 | M5 | MED | §144 | CSCV/PBO partition count unspecified | `test_stats.py::test_pbo_detects_overfit` | fixed in `stats.py` + DECISIONS |
 | L1 | LOW | §91 | POC v1 excludes event/LLM/boomscan features | `test_features.py::test_poc_v1_feature_registry` | guard test |
 
+## Round 2 (re-review of implemented code)
+| ID | Sev | Location | Finding | Test (file) | Status |
+|---|---|---|---|---|---|
+| R2-1 | HIGH | data convention | Alpaca bars are start-stamped UTC; using them as-is makes the decision bar at t also the first "monitored" bar (off-by-one look-ahead) | `test_pipeline.py::test_to_end_stamped_et`, `::test_bar_at_decision_time_is_not_monitored` | fixed: end-stamped naive-ET convention + `to_end_stamped_et` |
+| R2-2 | MED | §84 | target filled on `high >= target`; spec requires a print strictly through | `test_pipeline.py::test_target_requires_print_strictly_through` | fixed in `labeling.py` |
+| R2-3 | MED | §4 | "deflated Sharpe > 0" is vacuous if DSR is a probability | `test_pass_rule.py::test_each_condition_can_fail` | pre-registered: DSR prob > 0.5 (SR > E[max SR]); 0.95 reported |
+| R2-4 | MED | §4 | v1 STOP path underdefined (event round only reached via ESCALATE) | `test_pass_rule.py::test_escalate_vs_stop_vs_inconclusive` | pre-registered verdict logic |
+| R2-5 | HIGH | §70-72, §87 | with a 5-min ATR scale, risk ≈ 0.5% of price ⇒ spread+fees ≈ **0.3R per trade**; planted +0.15/+0.25R edges are below per-trade cost | `test_pipeline.py::test_cost_in_r_reported` | `cost_r` reported per candidate; owner to judge before first run |
+| R2-6 | HIGH | §3 D | `plant_edge` pasted gross target R into net `r`, erasing costs ⇒ overstated power | `test_power.py::test_planting_keeps_costs_when_r_is_net` | fixed in `power.py` |
+| R2-7 | MED | §3 Fills | gap-through stops filled at the stop on bars | `test_pipeline.py::test_gap_through_stop_fills_at_worse_open` | fixed: fill at min(stop, bar open) |
+
 ## Resolutions folded into DECISIONS.md
 - Opening-range window = **5 min** (L2). Daily ATR(14) = sessions **≤ D−1** (H1).
 - In-play requires **≥14 prior sessions**, else excluded (M3).

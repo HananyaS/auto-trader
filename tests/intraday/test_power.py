@@ -44,6 +44,19 @@ def test_planting_propagates_to_labels():
     assert (planted.loc[~mask, "r"] == book.loc[~mask, "r"]).all()  # rest untouched
 
 
+def test_planting_keeps_costs_when_r_is_net():
+    """R2-6: a converted trade's net R = target R minus ITS cost, never the gross target."""
+    book = _book(40)
+    book["r_gross"] = book["r"] + 0.3  # each trade paid 0.3R of costs
+    mask = book["flag"]
+    planted, converted = plant_edge(book, mask, 0.25)
+    assert converted
+    conv = planted.loc[converted]
+    assert (conv["r_gross"] == 2.0).all()
+    assert np.allclose(conv["r"], 2.0 - 0.3)
+    assert planted.loc[mask, "r"].mean() - book.loc[mask, "r"].mean() >= 0.25
+
+
 def test_planting_propagates_to_pnl():
     """The trade sim (what the PASS rule reads) must see the planted edge in P&L."""
     no_pdt = POCParams(pdt_max_day_trades=10_000)

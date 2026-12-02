@@ -15,10 +15,11 @@ import pandas as pd
 
 @dataclass(frozen=True)
 class LabelResult:
-    outcome_r: float  # realized R (stop = -1, target = +target_r, else fractional)
+    outcome_r: float  # realized R (stop = -1 or worse on gap-through, target = +target_r, ...)
     exit_reason: str  # "stop" | "target" | "time" | "forced"
     exit_time: pd.Timestamp
     same_bar_both: bool  # stop and target both inside the exit bar
+    exit_price: float = float("nan")
 
 
 def triple_barrier(
@@ -42,22 +43,23 @@ def triple_barrier(
     window = minute_bars[(minute_bars.index > entry_time) & (minute_bars.index <= deadline)]
 
     for ts, bar in window.iterrows():
-        hit_stop = bar["low"] <= stop
-        hit_target = bar["high"] >= target
-        if hit_stop and hit_target:
-            return LabelResult(-1.0, "stop", ts, True)  # conservative tie-break
+        hit_stop = bar["low"] <= stop  # first trade <= stop
+        hit_target = bar["high"] > target  # must print STRICTLY through the target (§84)
         if hit_stop:
-            return LabelResult(-1.0, "stop", ts, False)
+            # gap-through: if the bar opened below the stop, fill at the (worse) open
+            bar_open = bar["open"] if "open" in bar.index else stop
+            px = min(stop, float(bar_open))
+            return LabelResult((px - entry_price) / risk, "stop", ts, bool(hit_target), px)
         if hit_target:
-            return LabelResult((target - entry_price) / risk, "target", ts, False)
+            return LabelResult((target - entry_price) / risk, "target", ts, False, target)
 
     # No barrier hit: exit at the last bar's close (time limit or forced exit at T_exit).
     if window.empty:
-        return LabelResult(0.0, "forced", deadline, False)
+        return LabelResult(0.0, "forced", deadline, False, entry_price)
     last_ts = window.index[-1]
     reason = "forced" if deadline >= t_exit else "time"
     exit_close = float(window.iloc[-1]["close"])
-    return LabelResult((exit_close - entry_price) / risk, reason, last_ts, False)
+    return LabelResult((exit_close - entry_price) / risk, reason, last_ts, False, exit_close)
 
 
 def same_bar_both_rate(labels: list[LabelResult]) -> float:
