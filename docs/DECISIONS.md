@@ -1,0 +1,77 @@
+# DECISIONS.md — pre-registered parameters & thresholds
+
+Per spec §3a and §114, these are fixed **before any run on real data**. Changing a value after
+seeing real results invalidates the POC; only the §3 D power-relaxation path (holdout first, then
+year rule) may change a value, logged in RESEARCH_LOG.md, with planted runs re-run.
+
+Owner sign-off: _pending_ · Spec: `docs/intraday_spec.md` v0.4 · Red-team: `docs/REDTEAM_v0.4.md`
+
+## Universe / in-play (§2, §3a)
+| Parameter | Value |
+|---|---|
+| Exchange / type | Nasdaq + NYSE common stock |
+| Min price (unadjusted, prior close) | $2 |
+| RVOL5 window (prior sessions) | 14 |
+| **Min prior sessions to be eligible** (red-team M3) | **14** — else excluded |
+| R* (RVOL5, in-play on volume alone) | 5 |
+| G* (abs gap) / R_min | 4% / 2 |
+| N_max in-play names per day | 30 (top by RVOL5) |
+| Control sample | random 20% of not-in-play, price ≥ $2, ADV ≥ $1M |
+
+## Labeling (§3, §69–72)
+| Parameter | Value |
+|---|---|
+| Direction | long-only |
+| Primary label | stop 1×ATR, target 2R, time limit 60 min |
+| Declared family (trials) | stop ∈ {0.75, 1, 1.5}×ATR × time ∈ {30, 60, 120} min (9) |
+| **Opening-range window** (red-team L2) | **5 min** |
+| ATR source | max(OR5 high−low, 0.5 × dailyATR14 / √78) |
+| **dailyATR14 sessions** (red-team H1) | **≤ D−1 only** (never current in-play day) |
+| Bars/session for √ scaling | 78 regular / use half-day count on half-days |
+| Forced exit T_exit | close − 5 min (15:55 ET; 12:55 half-days) |
+| Candidate grid | 5-min closes 09:35 → min(15:00, T_exit − time_limit) |
+
+## Fills & costs (§3, §79–88, §3a)
+| Parameter | Value |
+|---|---|
+| Latency | 300 ms |
+| Entry limit | decision ask + 0.5 × spread |
+| Stop fill | min(stop, bid); gap-through at actual bid |
+| Same-bar stop & target | treat as stop |
+| Target fill | only if a trade prints strictly through target |
+| Time exit | bid at time limit |
+| Fees + extra slippage | 5 bps per side |
+| **Market-impact term** (red-team M4) | `k_impact · σ · √(Q/V)`, k_impact = 0.1 |
+| Cost stress | 1.5× and 2× (spread + fees + impact) |
+
+## Risk / trade sim (§3 G, §3a)
+| Parameter | Value |
+|---|---|
+| Capital | $10,000 |
+| Risk per trade | 0.5% equity; size = risk/(entry−stop), cap 25% equity & 1% of 5-min volume |
+| K max concurrent | 4 |
+| Max 1 open position per symbol | yes |
+| θ entry threshold | predicted E[R] after costs ≥ +0.10R |
+| **Account type / PDT** (red-team F1) | margin < $25k ⇒ **≤ 3 day-trades per rolling 5 business days**, enforced |
+
+## Statistics (§3 A–D, §4, §3a)
+| Parameter | Value |
+|---|---|
+| Unit of analysis | trading day; report effective N & design effect |
+| Bootstrap / permutations | 2,000 day-block / 1,000 |
+| Walk-forward | expanding, 6 sequential test blocks, 1-day embargo |
+| Inner tuning grid | 20 configs, train-only, isotonic calibration in-fold |
+| **CSCV partitions S** (red-team M5) | **16** |
+| **DSR trial count** (red-team H3) | all OOS trials: 9 label configs + model-free feature sorts + robustness perturbations + benchmarks (logged) |
+| Holdout | most recent 12 months, sealed, opened once |
+| Min independent signal days | 150 (below ⇒ inconclusive) |
+| **Regimes (PASS gate)** (red-team M2) | **prior-day VIX tercile (3)**; IWM-20d-trend = secondary reported split |
+| Decision-rule power | P(PASS \| +0.25R) ≥ 70%; P(PASS \| null) ≤ 5% |
+| Planted edges | +0.15R, +0.25R, +0.40R; propagated to realized P&L (red-team F2) |
+
+## Gate 0 (§2)
+| Parameter | Value |
+|---|---|
+| Delisted source | SEC EDGAR Form 25, cross-checked vs Nasdaq Trader symbol-directory history |
+| Sample | ≥ 50 tickers delisted per year 2016–2024 |
+| Coverage requirement | bars near last trading date for ≥ 95%; fail ⇒ Massive flat files ($29) |

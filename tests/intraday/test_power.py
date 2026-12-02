@@ -1,0 +1,55 @@
+"""F2 (FATAL): a planted edge must propagate to the realized trade-sim P&L."""
+
+import numpy as np
+import pandas as pd
+
+from intraday.config import POCParams
+from intraday.power import plant_edge
+from intraday.tradesim import simulate
+
+
+def _book(n=200, seed=0):
+    rng = np.random.default_rng(seed)
+    days = pd.bdate_range("2021-01-04", periods=n // 4)
+    rows = []
+    for i in range(n):
+        d = days[i // 4]
+        entry = pd.Timestamp(d) + pd.Timedelta(hours=9, minutes=35 + 15 * (i % 4))
+        rows.append(
+            {
+                "symbol": f"S{i}",
+                "day": d.date(),
+                "entry_time": entry,
+                "exit_time": entry + pd.Timedelta(minutes=10),
+                "entry_price": 10.0,
+                "stop": 9.8,
+                "r": float(rng.choice([-1.0, -1.0, 0.2, 2.0])),
+                "pred_edge_r": 0.3,
+                "volume": 1_000_000.0,
+                "flag": bool(i % 2 == 0),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def test_planting_propagates_to_labels():
+    book = _book()
+    mask = book["flag"]
+    before = book.loc[mask, "r"].mean()
+    planted, converted = plant_edge(book, mask, 0.25)
+    after = planted.loc[mask, "r"].mean()
+    assert converted
+    assert after - before >= 0.25
+    assert after - before < 0.25 + 3.0 / mask.sum()  # overshoot bounded by one conversion
+    assert (planted.loc[~mask, "r"] == book.loc[~mask, "r"]).all()  # rest untouched
+
+
+def test_planting_propagates_to_pnl():
+    """The trade sim (what the PASS rule reads) must see the planted edge in P&L."""
+    no_pdt = POCParams(pdt_max_day_trades=10_000)
+    book = _book()
+    base = simulate(book, no_pdt)
+    planted, _ = plant_edge(book, book["flag"], 0.25)
+    boosted = simulate(planted, no_pdt)
+    assert boosted.executed == base.executed
+    assert boosted.daily_returns.sum() > base.daily_returns.sum()

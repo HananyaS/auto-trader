@@ -1,0 +1,34 @@
+# Red-team review — Intraday Stocks-in-Play POC spec v0.4
+
+Reviewer stance: skeptical small-cap intraday quant. Goal: find what makes a backtest edge
+fake, or makes a real edge die on a weak test. Rounds 1–2 fixes (v0.2–v0.4) already closed
+many issues; below are the **surviving** findings after a skeptic-refutation pass. Every finding
+has a runnable test in `tests/intraday/` (synthetic data, no network).
+
+| ID | Sev | Location | Finding | Test (file) | Status |
+|---|---|---|---|---|---|
+| F1 | FATAL | §3 G, §112, §127 | $10K ⇒ every trade is a day-trade; trade-sim must enforce PDT ≤3/5-day or the PASS is untradeable | `test_tradesim.py::test_pdt_cap_enforced` | fixed in `tradesim.py` |
+| F2 | FATAL | §3 D, §103–104 | planted edge must propagate to realized trade-sim P&L, not only labels | `test_power.py::test_planting_propagates_to_pnl` | fixed in `power.py` |
+| H1 | HIGH | §70–72 | daily ATR(14) must exclude the current in-play day (else look-ahead in the vol scale) | `test_volatility.py::test_atr_source_is_causal` | fixed in `volatility.py` |
+| H2 | HIGH | §82–84 | minute-bar barrier detection can't sequence intrabar; bound same-bar rate + prove conservative | `test_labeling.py::test_same_bar_both_barriers_rate`, `test_fills.py::test_modeled_fill_conservative` | fixed in `labeling.py`/`fills.py` |
+| H3 | HIGH | §4, §74, §144 | DSR trial count must include every OOS trial family | `test_stats.py::test_deflated_sharpe_counts_trials` | fixed in `stats.py` |
+| H4 | HIGH | §90, §94 | causality test at many t incl. boundaries; causal transforms only | `test_features.py::test_all_features_causal` | fixed in `features.py` |
+| M1 | MED | §3 A/B | overlapping labels not uniqueness-weighted; report concurrency | `test_labeling.py::test_label_uniqueness_reported` | fixed in `labeling.py` |
+| M2 | MED | §109/§143 | regime set must be unambiguous ex ante | `test_regime.py::test_each_day_one_regime` | fixed in `regime.py` + DECISIONS |
+| M3 | MED | §57 | in-play undefined for <14 prior sessions | `test_universe.py::test_short_history_excluded` | fixed in `universe.py` |
+| M4 | MED | §87/§127 | flat 5bps understates impact near volume cap | `test_fills.py::test_size_impact_floor` | fixed in `fills.py` |
+| M5 | MED | §144 | CSCV/PBO partition count unspecified | `test_stats.py::test_pbo_detects_overfit` | fixed in `stats.py` + DECISIONS |
+| L1 | LOW | §91 | POC v1 excludes event/LLM/boomscan features | `test_features.py::test_poc_v1_feature_registry` | guard test |
+
+## Resolutions folded into DECISIONS.md
+- Opening-range window = **5 min** (L2). Daily ATR(14) = sessions **≤ D−1** (H1).
+- In-play requires **≥14 prior sessions**, else excluded (M3).
+- Regimes = **prior-day VIX tercile only (3 regimes)**; IWM-trend kept as a reported secondary
+  split, not part of the "≥2 of 3 regimes" PASS gate (M2).
+- CSCV partitions **S = 16** (M5). Market-impact stress term `k·σ·√(Q/V)` added on top of the
+  1.5×/2× cost stress (M4).
+
+## Residual risks (accepted, logged)
+- L3: no displayed-size / L2 depth data → capacity capped only by 1% of 5-min volume.
+- Minute-bar barrier resolution (H2) is validated conservative on the quote sample, but the
+  bulk path remains bar-resolution; the same-bar-both-barriers rate is a monitored diagnostic.
