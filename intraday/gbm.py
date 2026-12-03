@@ -88,55 +88,96 @@ def walk_forward_gbm(
         raise ValueError("feature_cols must be non-empty")
     grid = grid or GRID
     data = cands.reset_index(drop=True)
-    y_all = (data["r_gross"] > 0).astype(int).to_numpy()
     out, infos = [], []
     for fold in expanding_blocks(data["day"], n_blocks=n_blocks, embargo_days=embargo_days):
-        tr_mask = data["day"].isin(fold.train_days).to_numpy()
-        te_mask = data["day"].isin(fold.test_days).to_numpy()
-        if tr_mask.sum() == 0 or te_mask.sum() == 0:
+        train = data[data["day"].isin(fold.train_days)]
+        test = data[data["day"].isin(fold.test_days)].copy()
+        if train.empty or test.empty:
             continue
-        train_days = sorted(fold.train_days)
-        n_cal = max(1, int(round(len(train_days) * calib_frac)))
-        # calibrate only when fit and calibration days can be disjoint (never in-sample)
-        can_calibrate = len(train_days) > n_cal
-        fit_days = set(train_days[:-n_cal]) if can_calibrate else set(train_days)
-        cal_days = set(train_days[-n_cal:]) if can_calibrate else set()
-        fit_mask = tr_mask & data["day"].isin(fit_days).to_numpy()
-        cal_mask = tr_mask & data["day"].isin(cal_days).to_numpy()
-
-        x_fit, y_fit = data.loc[fit_mask, feature_cols], y_all[fit_mask]
-        test = data.loc[te_mask].copy()
-        train = data.loc[tr_mask]
-        wins = train.loc[train["r_gross"] > 0, "r_gross"]
-        losses = train.loc[train["r_gross"] <= 0, "r_gross"]
-        r_win = float(wins.mean()) if len(wins) else PARAMS.target_r_mult
-        r_loss = float(-losses.mean()) if len(losses) else 1.0
-
-        if len(np.unique(y_fit)) < 2:
-            p = np.full(len(test), float(y_all[tr_mask].mean()))
-            chosen = {}
-        else:
-            fit_groups = data.loc[fit_mask, "day"].to_numpy()
-            chosen = _tune(x_fit, y_fit, fit_groups, grid, inner_folds, seed)
-            model = _fit(chosen, x_fit, y_fit, seed)
-            p = model.predict_proba(test[feature_cols])[:, 1]
-            if cal_mask.any() and len(np.unique(y_all[cal_mask])) > 1:
-                iso = IsotonicRegression(out_of_bounds="clip", y_min=0.0, y_max=1.0)
-                cal_p = model.predict_proba(data.loc[cal_mask, feature_cols])[:, 1]
-                iso.fit(cal_p, y_all[cal_mask])
-                p = iso.predict(p)
-
-        cost = (
-            test["cost_r_ex_ante"].to_numpy()
-            if "cost_r_ex_ante" in test.columns
-            else np.full(len(test), float(train["cost_r"].mean()) if "cost_r" in train else 0.0)
-        )
-        test["p_win"] = p
-        test["pred_edge_r"] = p * r_win - (1 - p) * r_loss - cost
+        pred = train_predictor(train, feature_cols, grid=grid, inner_folds=inner_folds,
+                               calib_frac=calib_frac, seed=seed)
+        test = pred.score(test)
         test["fold"] = fold.k
         out.append(test)
-        infos.append(
-            FoldInfo(fold.k, int(tr_mask.sum()), int(te_mask.sum()), chosen, r_win, r_loss)
-        )
+        infos.append(FoldInfo(fold.k, len(train), len(test), pred.chosen, pred.r_win, pred.r_loss))
     oos = pd.concat(out, ignore_index=True) if out else pd.DataFrame()
     return oos, infos
+
+
+@dataclass
+class Predictor:
+    """A trained, calibrated meta-label model + the training-day R_win/R_loss it scores with."""
+
+    feature_cols: list[str]
+    chosen: dict
+    r_win: float
+    r_loss: float
+    model: HistGradientBoostingClassifier | None
+    iso: IsotonicRegression | None
+    base_rate: float
+    fallback_cost: float
+
+    def p_win(self, df: pd.DataFrame) -> np.ndarray:
+        if self.model is None:
+            return np.full(len(df), self.base_rate)
+        p = self.model.predict_proba(df[self.feature_cols])[:, 1]
+        return self.iso.predict(p) if self.iso is not None else p
+
+    def score(self, df: pd.DataFrame) -> pd.DataFrame:
+        out = df.copy()
+        p = self.p_win(out)
+        cost = (
+            out["cost_r_ex_ante"].to_numpy()
+            if "cost_r_ex_ante" in out.columns
+            else np.full(len(out), self.fallback_cost)
+        )
+        out["p_win"] = p
+        out["pred_edge_r"] = p * self.r_win - (1 - p) * self.r_loss - cost
+        return out
+
+
+def train_predictor(
+    train: pd.DataFrame,
+    feature_cols: list[str],
+    *,
+    grid: list[dict] | None = None,
+    inner_folds: int = 3,
+    calib_frac: float = 0.2,
+    seed: int = 0,
+) -> Predictor:
+    """Tune on the earlier (1-calib_frac) training days, calibrate on the later calib_frac days.
+
+    Used per walk-forward fold, and once on all research days for the sealed holdout (§113).
+    """
+    if not feature_cols:
+        raise ValueError("feature_cols must be non-empty")
+    grid = grid or GRID
+    train = train.reset_index(drop=True)
+    y = (train["r_gross"] > 0).astype(int).to_numpy()
+    days = sorted(train["day"].unique())
+    n_cal = max(1, int(round(len(days) * calib_frac)))
+    # calibrate only when fit and calibration days can be disjoint (never in-sample)
+    can_calibrate = len(days) > n_cal
+    fit_days = set(days[:-n_cal]) if can_calibrate else set(days)
+    cal_days = set(days[-n_cal:]) if can_calibrate else set()
+    fit_mask = train["day"].isin(fit_days).to_numpy()
+    cal_mask = train["day"].isin(cal_days).to_numpy()
+
+    wins = train.loc[train["r_gross"] > 0, "r_gross"]
+    losses = train.loc[train["r_gross"] <= 0, "r_gross"]
+    r_win = float(wins.mean()) if len(wins) else PARAMS.target_r_mult
+    r_loss = float(-losses.mean()) if len(losses) else 1.0
+    fallback_cost = float(train["cost_r"].mean()) if "cost_r" in train else 0.0
+
+    x_fit, y_fit = train.loc[fit_mask, feature_cols], y[fit_mask]
+    if len(np.unique(y_fit)) < 2:
+        return Predictor(feature_cols, {}, r_win, r_loss, None, None, float(y.mean()),
+                         fallback_cost)
+    chosen = _tune(x_fit, y_fit, train.loc[fit_mask, "day"].to_numpy(), grid, inner_folds, seed)
+    model = _fit(chosen, x_fit, y_fit, seed)
+    iso = None
+    if cal_mask.any() and len(np.unique(y[cal_mask])) > 1:
+        iso = IsotonicRegression(out_of_bounds="clip", y_min=0.0, y_max=1.0)
+        iso.fit(model.predict_proba(train.loc[cal_mask, feature_cols])[:, 1], y[cal_mask])
+    return Predictor(feature_cols, chosen, r_win, r_loss, model, iso, float(y.mean()),
+                     fallback_cost)

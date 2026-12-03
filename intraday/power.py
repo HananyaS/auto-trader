@@ -17,17 +17,30 @@ def plant_edge(
     edge_r: float,
     *,
     target_r: float = 2.0,
+    mode: str = "increment",
     seed: int = 0,
 ) -> tuple[pd.DataFrame, list[int]]:
-    """Raise the mean realized R of the masked subset by ~``edge_r`` by converting losers/neutrals
-    to target outcomes. Returns (modified_copy, converted_row_labels).
+    """Plant an edge on the masked subset by converting losers/neutrals to target outcomes.
+
+    mode="increment": raise the subset's mean realized R by ~``edge_r``.
+    mode="absolute":  raise it until the subset's mean NET R is ~``edge_r`` (red-team R2-8: the
+                      §3 D power check plants absolute net edges, because PASS tests absolute
+                      top-decile R after costs > 0).
+    Returns (modified_copy, converted_row_labels).
     """
+    if mode not in ("increment", "absolute"):
+        raise ValueError("mode must be 'increment' or 'absolute'")
     out = trades.copy()
     subset = out[subset_mask]
     n = len(subset)
     if n == 0:
         return out, []
-    needed = edge_r * n  # total R to add across the subset
+    if mode == "increment":
+        needed = edge_r * n  # total R to add across the subset
+    else:
+        needed = (edge_r - float(subset["r"].mean())) * n
+        if needed <= 0:
+            return out, []
     gross_col = "r_gross" if "r_gross" in subset.columns else "r"
     eligible = subset[subset[gross_col] < target_r]
     rng = np.random.default_rng(seed)

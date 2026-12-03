@@ -79,6 +79,9 @@ Owner sign-off: _pending_ · Spec: `docs/intraday_spec.md` v0.4 · Red-team: `do
 | "Deflated Sharpe > 0" (R2-3) | DSR probability > 0.5 (i.e. SR > E[max SR] given logged trials); report ≥ 0.95 too |
 | Verdict logic (R2-4) | power < 0.70 or null > 0.05 ⇒ POWER_NOT_MET; < 150 signal days ⇒ INCONCLUSIVE; all pass ⇒ PASS; else power ≥ 0.80 ⇒ ESCALATE if any pre-cost monotonic feature, else STOP; else INCONCLUSIVE |
 | Planted edges (R2-6) | defined on NET R; converted trades keep their own cost |
+| Planted edge meaning (R2-8) | **absolute**: the fixed rule subset's mean NET R is raised to +0.15/+0.25/+0.40R (`plant_edge(mode="absolute")`) |
+| PBO config family (R2-10) | the 9 declared label configs (§74); harness θ-variant PBO is a proxy only |
+| PDT budget allocation (R2-9) | **OPEN — owner must decide before first run** (default implemented: earliest qualifying signal, θ = +0.10R) |
 | Spread model | **uncalibrated placeholder** (`pipeline.default_spread_frac`) until the quote calibration sample exists; no real-data result may be read before calibration + validation (§77-78) |
 | Cost/risk burden (R2-5) | `cost_r` reported per candidate; median cost_r must be stated in RESEARCH_LOG before the first real run |
 

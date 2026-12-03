@@ -30,6 +30,9 @@ has a runnable test in `tests/intraday/` (synthetic data, no network).
 | R2-5 | HIGH | §70-72, §87 | with a 5-min ATR scale, risk ≈ 0.5% of price ⇒ spread+fees ≈ **0.3R per trade**; planted +0.15/+0.25R edges are below per-trade cost | `test_pipeline.py::test_cost_in_r_reported` | `cost_r` reported per candidate; owner to judge before first run |
 | R2-6 | HIGH | §3 D | `plant_edge` pasted gross target R into net `r`, erasing costs ⇒ overstated power | `test_power.py::test_planting_keeps_costs_when_r_is_net` | fixed in `power.py` |
 | R2-7 | MED | §3 Fills | gap-through stops filled at the stop on bars | `test_pipeline.py::test_gap_through_stop_fills_at_worse_open` | fixed: fill at min(stop, bar open) |
+| R2-8 | HIGH | §3 D | "rule's true edge is +X R" is ambiguous (increment vs absolute). With baseline net ≈ −0.3R (R2-5), incremental planting can never satisfy "top decile > 0 after costs" ⇒ P(PASS\|+0.25R) ≈ 0 at any N ⇒ POC unreadable | `test_power.py::test_absolute_mode_reaches_net_target` | pre-registered: **absolute net** edge on the rule subset |
+| R2-9 | HIGH | §3 G | trade-sim allocation of the scarce PDT budget (3 day-trades / 5 sessions) is unspecified; earliest-first spends it on marginal signals. Smoke run at +0.40R: 148 executed vs 342 PDT-dropped; "survives 2× costs" failed | power harness `dropped_pdt` column | **OPEN — owner decision** (raise θ ex ante to budget, cash account, or ≥$25k) |
+| R2-10 | MED | §4 | PBO config family undefined; with θ-variants as configs PBO ≈ 0.44 even for a strong planted edge | power harness `pbo` | pre-registered: PBO over the declared 9-config label family; harness θ-proxy reported separately |
 
 ## Resolutions folded into DECISIONS.md
 - Opening-range window = **5 min** (L2). Daily ATR(14) = sessions **≤ D−1** (H1).

@@ -57,6 +57,29 @@ def test_planting_keeps_costs_when_r_is_net():
     assert planted.loc[mask, "r"].mean() - book.loc[mask, "r"].mean() >= 0.25
 
 
+def test_absolute_mode_reaches_net_target():
+    """R2-8: absolute planting lifts the subset's NET mean to ~edge, regardless of baseline."""
+    book = _book(400)
+    book["r_gross"] = book["r"] + 0.3
+    book["r"] = book["r"] - 0.3  # heavy cost burden -> negative net baseline
+    mask = book["flag"]
+    assert book.loc[mask, "r"].mean() < 0
+    planted, conv = plant_edge(book, mask, 0.25, mode="absolute")
+    m = planted.loc[mask, "r"].mean()
+    assert conv and 0.25 <= m < 0.25 + 3.0 / mask.sum()
+    # already above target -> nothing to do
+    again, conv2 = plant_edge(planted, mask, 0.10, mode="absolute")
+    assert conv2 == [] and (again["r"] == planted["r"]).all()
+
+
+def test_unknown_plant_mode_rejected():
+    import pytest
+
+    book = _book(12)
+    with pytest.raises(ValueError):
+        plant_edge(book, book["flag"], 0.1, mode="bogus")
+
+
 def test_planting_propagates_to_pnl():
     """The trade sim (what the PASS rule reads) must see the planted edge in P&L."""
     no_pdt = POCParams(pdt_max_day_trades=10_000)
