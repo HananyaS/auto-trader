@@ -1,0 +1,5 @@
+edge_r,passed,top_decile_ci_lo>0,spread_ci_lo>0,slope_ci_lo>0,beats_placebo_shuffle,beats_placebo_random,beats_control_top_decile,tradesim_ci_lo>0,tradesim_survives_2x_costs,years_positive>=70%,regimes>=2of3,dsr>0 (prob>0.5),pbo<0.2,holdout_mean>=0,holdout_not_below_oos,label_family_same_sign,min_signal_days,P(PASS) excl. PBO proxy,median_trades,median_dropped_pdt,n_reps
+0.0,0.0,0.0,0.0,0.0,0.05,0.0,0.1,0.0,0.05,0.0,0.0,0.0,0.45,0.6,0.95,1.0,0.0,0.0,24.0,0.0,20
+0.15,0.0,1.0,1.0,1.0,1.0,1.0,1.0,0.85,0.0,0.9,0.95,0.8,0.5,0.85,0.9,1.0,1.0,0.0,727.0,3105.5,20
+0.25,0.05,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.1,1.0,1.0,1.0,0.35,1.0,1.0,1.0,1.0,0.1,766.0,3966.0,20
+0.4,0.1,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.1,1.0,0.95,1.0,1.0,0.95,768.0,4343.0,20
