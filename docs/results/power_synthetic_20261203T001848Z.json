@@ -1,0 +1,32 @@
+{
+  "config": {
+    "n_days_research": 1500,
+    "n_days_holdout": 252,
+    "per_day": 40,
+    "cost_r": 0.3,
+    "rule_quantile": 0.9,
+    "n_boot": 500,
+    "n_perm": 200,
+    "n_trials_dsr": 41,
+    "theta_grid": [
+      0.0,
+      0.05,
+      0.1,
+      0.15,
+      0.2,
+      0.3,
+      0.4,
+      0.5
+    ],
+    "days_per_year": 252
+  },
+  "edges": [
+    0.0,
+    0.15,
+    0.25,
+    0.4
+  ],
+  "reps": 20,
+  "elapsed_s": 1838,
+  "note": "synthetic; label-family same-sign assumed; PBO over theta variants (proxy)"
+}

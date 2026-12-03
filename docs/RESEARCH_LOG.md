@@ -17,7 +17,8 @@ holdout) · trial_family · result_ref (RESULTS/… path) · notes.
 ## Power pre-check (must pass before reading any real result — §3 D)
 | date | planted edge | P(PASS) | P(PASS \| null) | verdict |
 |---|---|---|---|---|
-| _pending_ | +0.25R | — | — | need ≥70% / ≤5% |
+| 2026-12-03 (synthetic, cost_r=0.3, 1500d) | +0.25R | **0.05** (0.10 excl. PBO proxy) | 0/20 (95% UB ≈0.14) | **NOT MET** — binding gate is "survives 2× costs" (R2-11); see `results/POWER_SYNTHETIC.md` |
+| 2026-12-03 (same run) | +0.40R | 0.10 (0.95 excl. PBO proxy) | — | min detectable edge ≈ +0.40R at this cost burden |
 
 ## Trials
 | date | trial_id | description | config | dataset | family | result_ref | notes |

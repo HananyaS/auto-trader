@@ -82,6 +82,8 @@ Owner sign-off: _pending_ · Spec: `docs/intraday_spec.md` v0.4 · Red-team: `do
 | Planted edge meaning (R2-8) | **absolute**: the fixed rule subset's mean NET R is raised to +0.15/+0.25/+0.40R (`plant_edge(mode="absolute")`) |
 | PBO config family (R2-10) | the 9 declared label configs (§74); harness θ-variant PBO is a proxy only |
 | PDT budget allocation (R2-9) | **OPEN — owner must decide before first run** (default implemented: earliest qualifying signal, θ = +0.10R) |
+| Power target vs 2× cost gate (R2-11) | **OPEN — owner must decide before first run.** The synthetic pre-check at cost_r = 0.3 gives P(PASS\|+0.25R) = 0.05, bound by the 2× cost gate. Options: lower cost per R; make 2× a reported sensitivity; or restate the target edge (≈ +0.40R is detectable). Measure real median cost_r first |
+| Null replicates (R2-12) | ≥ 60 null replicates in the power pre-check (rule of three for ≤ 5%) |
 | Spread model | **uncalibrated placeholder** (`pipeline.default_spread_frac`) until the quote calibration sample exists; no real-data result may be read before calibration + validation (§77-78) |
 | Cost/risk burden (R2-5) | `cost_r` reported per candidate; median cost_r must be stated in RESEARCH_LOG before the first real run |
 
