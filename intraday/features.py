@@ -52,6 +52,32 @@ def realized_vol(bars: pd.DataFrame, window: int = 15) -> pd.Series:
     return bars["close"].pct_change().rolling(window).std()
 
 
+def haar_modwt_detail(x: pd.Series, level: int) -> pd.Series:
+    """Causal Haar MODWT detail at ``level`` (filter length 2**level over PAST values only).
+
+    W_j(t) = [sum_{k<h} x(t-k) - sum_{h<=k<2h} x(t-k)] / 2**j, h = 2**(j-1). No circular or
+    reflected boundary (the classic wavelet leak, red-team H4): early values are NaN.
+    """
+    if level < 1:
+        raise ValueError("level must be >= 1")
+    h = 2 ** (level - 1)
+    recent = x.rolling(h).sum()
+    older = x.shift(h).rolling(h).sum()
+    return (recent - older) / (2**level)
+
+
+def modwt_energy_ratio(
+    bars: pd.DataFrame, *, level: int = 1, levels: int = 3, window: int = 30
+) -> pd.Series:
+    """Share of trailing-window wavelet energy at ``level`` across levels 1..``levels`` (causal)."""
+    logp = np.log(bars["close"])
+    energies = {
+        j: (haar_modwt_detail(logp, j) ** 2).rolling(window).sum() for j in range(1, levels + 1)
+    }
+    total = sum(energies.values())
+    return energies[level] / total.replace(0, np.nan)
+
+
 def time_of_day(bars: pd.DataFrame) -> pd.Series:
     minutes = (bars.index - bars.index[0]) / pd.Timedelta(minutes=1)
     return pd.Series(np.asarray(minutes, dtype=float), index=bars.index)
@@ -66,6 +92,8 @@ FEATURE_REGISTRY: dict[str, tuple[str, Callable[[pd.DataFrame], pd.Series]]] = {
     "ret_5": ("price", lambda b: ret(b, 5)),
     "ret_15": ("price", lambda b: ret(b, 15)),
     "realized_vol_15": ("price", lambda b: realized_vol(b, 15)),
+    "modwt_er_l1": ("price", lambda b: modwt_energy_ratio(b, level=1)),
+    "modwt_er_l3": ("price", lambda b: modwt_energy_ratio(b, level=3)),
     "time_of_day": ("price", time_of_day),
 }
 

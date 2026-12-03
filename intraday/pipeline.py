@@ -18,6 +18,7 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
+from intraday.benchmarks import benchmark_flags
 from intraday.config import PARAMS
 from intraday.features import FEATURE_REGISTRY
 from intraday.labeling import triple_barrier
@@ -90,8 +91,10 @@ def label_name_day(
         return pd.DataFrame()
 
     feats = {name: fn(day_bars) for name, (_fam, fn) in FEATURE_REGISTRY.items()}
+    times = candidate_times(sess, time_limit_min)
+    bms = benchmark_flags(day_bars, sess, times)
     rows = []
-    for t in candidate_times(sess, time_limit_min):
+    for t in times:
         upto = day_bars.loc[:t]
         if upto.empty:
             continue
@@ -134,5 +137,7 @@ def label_name_day(
         }
         for name, series in feats.items():
             row[name] = float(series.loc[:t].iloc[-1])
+        for col in bms.columns:
+            row[col] = bool(bms.at[t, col])
         rows.append(row)
     return pd.DataFrame(rows)
