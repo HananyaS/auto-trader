@@ -67,8 +67,18 @@ def label_name_day(
     time_limit_min: int = PARAMS.time_limit_min,
     fee_bps: float = PARAMS.fee_bps_per_side,
     spread_frac_fn: Callable[[float, float, float], float] = default_spread_frac,
+    stop_spread_mult: float | None = None,
 ) -> pd.DataFrame:
-    """Return one row per candidate with features, gross/net R, and exit diagnostics."""
+    """Return one row per candidate with features, gross/net R, and exit diagnostics.
+
+    Stop exits pay a widened spread (stop-event tail, §76): ``stop_spread_mult`` if given, else
+    the fitted ``SpreadModel.stop_tail_mult``, else a conservative uncalibrated 2.0.
+    """
+    tail = (
+        stop_spread_mult
+        if stop_spread_mult is not None
+        else float(getattr(spread_frac_fn, "stop_tail_mult", 2.0))
+    )
     day_bars = bars[(bars.index > sess.open) & (bars.index <= sess.close)]
     if day_bars.empty:
         return pd.DataFrame()
@@ -98,6 +108,8 @@ def label_name_day(
             day_bars, t, entry, stop, target, time_limit_min=time_limit_min, t_exit=sess.t_exit
         )
         exit_cost = lab.exit_price * spread / 2 if np.isfinite(lab.exit_price) else 0.0
+        if lab.exit_reason == "stop":
+            exit_cost *= tail
         fees = (entry + (lab.exit_price if np.isfinite(lab.exit_price) else entry)) * fee_bps * BPS
         row = {
             "symbol": symbol,
