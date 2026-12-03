@@ -82,6 +82,18 @@ Owner sign-off: _pending_ · Spec: `docs/intraday_spec.md` v0.4 · Red-team: `do
 | Spread model | **uncalibrated placeholder** (`pipeline.default_spread_frac`) until the quote calibration sample exists; no real-data result may be read before calibration + validation (§77-78) |
 | Cost/risk burden (R2-5) | `cost_r` reported per candidate; median cost_r must be stated in RESEARCH_LOG before the first real run |
 
+## GBM meta-label (§3 B) — `intraday/gbm.py`
+| Item | Decision |
+|---|---|
+| Model | sklearn HistGradientBoostingClassifier (NaN-native), early stopping off |
+| Meta-label | win = gross R > 0 on the primary label config |
+| Inner grid (20, fixed) | learning_rate {0.05, 0.1} × max_depth {2, 3} × min_samples_leaf {20, 50, 100, 200, 400}; max_iter 150; l2 1.0 |
+| Inner CV | GroupKFold(3) by day on the fit part; select min mean log-loss |
+| Calibration | isotonic, fit on the last 20% of each fold's training days (disjoint from the fit part); skipped if disjointness impossible |
+| Entry score | E[R] = p·R_win − (1−p)·R_loss − cost_r_ex_ante; R_win/R_loss = training-day means |
+| Placebo permutations | vectorized within-bucket shuffle / same-day random draw; p = (1 + #≥obs)/(n+1) |
+| Trial ledger | `docs/trials.jsonl` (append-only, `intraday/trial_log.py`); DSR count = logged OOS trials (planted runs excluded) |
+
 ## Gate 0 (§2)
 | Parameter | Value |
 |---|---|

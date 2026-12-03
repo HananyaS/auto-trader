@@ -112,6 +112,9 @@ def label_name_day(
             "r_gross": lab.outcome_r,
             "r": lab.outcome_r - (exit_cost + fees) / risk,
             "cost_r": (exit_cost + fees) / risk,  # R2-5 diagnostic: cost per trade in R
+            # knowable at decision time (entry spread + both-side fees at entry price) — the
+            # only cost the entry gate may use (ex-post cost_r depends on the exit price)
+            "cost_r_ex_ante": (entry * spread / 2 + 2 * entry * fee_bps * BPS) / risk,
             "exit_reason": lab.exit_reason,
             "same_bar_both": lab.same_bar_both,
             "tod_bucket": int(tod // 30),

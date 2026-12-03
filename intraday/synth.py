@@ -36,6 +36,42 @@ def session_bars(
     )
 
 
+def feature_book(
+    n_days: int = 140,
+    per_day: int = 30,
+    *,
+    signal: float = 0.0,
+    cost_r: float = 0.1,
+    nan_frac: float = 0.0,
+    seed: int = 0,
+) -> pd.DataFrame:
+    """Candidates with features for GBM runs. P(win) = sigmoid(-0.7 + signal * x1); x2 is noise.
+
+    Win -> r_gross = +2 (target), loss -> -1 (stop); ``r`` is net of a constant ``cost_r``.
+    """
+    rng = np.random.default_rng(seed)
+    n = n_days * per_day
+    x1, x2 = rng.normal(0, 1, n), rng.normal(0, 1, n)
+    p = 1 / (1 + np.exp(-(-0.7 + signal * x1)))
+    win = rng.random(n) < p
+    r_gross = np.where(win, 2.0, -1.0)
+    df = pd.DataFrame(
+        {
+            "day": np.repeat(np.arange(n_days), per_day),
+            "tod_bucket": np.tile(np.arange(per_day) % 12, n_days),
+            "x1": x1,
+            "x2": x2,
+            "r_gross": r_gross,
+            "r": r_gross - cost_r,
+            "cost_r": cost_r,
+            "cost_r_ex_ante": cost_r,
+        }
+    )
+    if nan_frac:
+        df.loc[rng.random(n) < nan_frac, "x2"] = np.nan
+    return df
+
+
 def candidate_book(
     n_days: int = 200,
     per_day: int = 20,
