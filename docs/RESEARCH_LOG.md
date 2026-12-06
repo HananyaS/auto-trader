@@ -20,6 +20,11 @@ holdout) · trial_family · result_ref (RESULTS/… path) · notes.
 | 2026-12-03 (synthetic, cost_r=0.3, 1500d) | +0.25R | **0.05** (0.10 excl. PBO proxy) | 0/20 (95% UB ≈0.14) | **NOT MET** — binding gate is "survives 2× costs" (R2-11); see `results/POWER_SYNTHETIC.md` |
 | 2026-12-03 (same run) | +0.40R | 0.10 (0.95 excl. PBO proxy) | — | min detectable edge ≈ +0.40R at this cost burden |
 
+## Pipeline validation runs (synthetic — not trials, no real data)
+| date | run | data | verdict | what it showed |
+|---|---|---|---|---|
+| 2026-12-06 | `results/run_synthetic_20261206T161624Z/` | NULL synthetic market, 40 symbols, 501 research + 252 holdout days, full grid, 2000 boot / 1000 perm, 11 min | POWER_NOT_MET (as required by the pre-check) | Whole chain runs. On a null market the **net-R** spread, slope and both placebos "pass" (p = 0.001) purely from cost sorting. The mid-to-mid diagnostic is null (shuffle p = 0.30, all CIs straddle 0), confirming R2-14. Top-decile net CI lo = −0.18 still fails, as it should. 0/16 features flagged monotonic. The bar path is conservative vs quotes (mean −0.11R, n = 299). Benchmarks ≈ −0.27R net. PDT executed 26 trades vs 253 dropped |
+
 ## Trials
 | date | trial_id | description | config | dataset | family | result_ref | notes |
 |---|---|---|---|---|---|---|---|
