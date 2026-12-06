@@ -25,7 +25,7 @@ import pandas as pd
 from intraday.config import PARAMS, POCParams
 from intraday.gbm import GRID, train_predictor, walk_forward_gbm
 from intraday.pass_rule import PassInputs, conditions
-from intraday.placebos import permutation_p, random_entry_outcomes, shuffle_labels_within_bucket
+from intraday.placebos import placebo_ps
 from intraday.power import plant_edge
 from intraday.regime import regime_labels, vix_tercile_thresholds
 from intraday.sorts import sort_report
@@ -90,8 +90,8 @@ def run_once(edge_r: float, seed: int, cfg: HarnessConfig) -> dict:
     def top_mean(df):
         return df.loc[df["pred_edge_r"] >= df["pred_edge_r"].quantile(0.9), "r"].mean()
 
-    p_shuffle = permutation_p(top_mean, oos, shuffle_labels_within_bucket, n=cfg.n_perm, seed=seed)
-    p_random = permutation_p(top_mean, oos, random_entry_outcomes, n=cfg.n_perm, seed=seed)
+    # §4 placebos on pre-cost R (R2-14). Synthetic books have no spread, so r_gross is pre-cost.
+    p_shuffle, p_random = placebo_ps(oos, "r_gross", n=cfg.n_perm, seed=seed)
 
     final = train_predictor(research, FEATS, grid=cfg.grid, seed=seed)
     control = final.score(feature_book(cfg.n_days_research // 4, cfg.per_day, signal=0.0,

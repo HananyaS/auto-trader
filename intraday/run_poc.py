@@ -32,7 +32,7 @@ from intraday.pipeline import (
     default_spread_frac,
     label_name_day,
 )
-from intraday.placebos import permutation_p, random_entry_outcomes, shuffle_labels_within_bucket
+from intraday.placebos import placebo_ps
 from intraday.quotepath import compare_fill_paths, quote_path_fill
 from intraday.regime import regime_labels, vix_tercile_thresholds
 from intraday.session import session
@@ -222,26 +222,20 @@ def run(ds: DataSource, cfg: RunConfig) -> dict:
     def top_mean(df):
         return _top(df)["r"].mean()
 
-    p_shuffle = permutation_p(top_mean, oos, shuffle_labels_within_bucket, n=cfg.n_perm,
-                              seed=cfg.seed)
-    p_random = permutation_p(top_mean, oos, random_entry_outcomes, n=cfg.n_perm, seed=cfg.seed)
+    # Placebos (§4) run on mid-to-mid R (R2-14, owner decision 2026-12-06): the score subtracts
+    # ex-ante cost, so net-R placebos "pass" on a null market by ranking cheap trades first.
+    # Pre-cost placebos test ranking skill; the net-R versions are kept as a diagnostic.
+    p_shuffle, p_random = placebo_ps(oos, "r_precost", n=cfg.n_perm, seed=cfg.seed)
+    p_shuffle_net, p_random_net = placebo_ps(oos, "r", n=cfg.n_perm, seed=cfg.seed)
 
-    # Cost-sorting diagnostic (R2-14): the model's score subtracts ex-ante cost, so net-R spread,
-    # slope and net-R placebos can "pass" on a null market just by ranking cheap trades first.
-    # The same tests on mid-to-mid R show whether any ranking skill is left beyond cost.
+    # Cost-sorting diagnostic: sorts on the model score, evaluated on mid-to-mid R.
     pre_rep = sort_report(oos, "pred_edge_r", r_col="r_precost", n_boot=cfg.n_boot, seed=cfg.seed)
-
-    def top_mean_pre(df):
-        return _top(df)["r_precost"].mean()
-
-    p_shuffle_pre = permutation_p(
-        top_mean_pre, oos,
-        lambda d, seed: shuffle_labels_within_bucket(d, value_col="r_precost", seed=seed),
-        n=cfg.n_perm, seed=cfg.seed)
     cost_diag = {"precost_top_ci": list(pre_rep["top_ci"]),
                  "precost_spread_ci": list(pre_rep["spread_ci"]),
                  "precost_slope_ci": list(pre_rep["slope_ci"]),
-                 "precost_placebo_shuffle_p": float(p_shuffle_pre)}
+                 "precost_placebo_shuffle_p": float(p_shuffle),
+                 "net_placebo_shuffle_p": float(p_shuffle_net),
+                 "net_placebo_random_p": float(p_random_net)}
 
     final = train_predictor(primary, MODEL_FEATURES, grid=cfg.grid, seed=cfg.seed)
     control_top = float(top_mean(final.score(control))) if not control.empty else float("nan")

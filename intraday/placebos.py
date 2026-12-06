@@ -64,3 +64,20 @@ def random_entry_outcomes(
     offsets = (rng.random(len(codes)) * counts[codes]).astype(int)
     out[value_col] = vals[grouped_pos[starts[codes] + offsets]]
     return out
+
+
+def placebo_ps(oos: pd.DataFrame, value_col: str, *, n: int, seed: int,
+               score: str = "pred_edge_r") -> tuple[float, float]:
+    """(within day x TOD shuffle p, same-day random-entry p) for the top-decile mean of
+    ``value_col`` when ranked by ``score``. §4 uses ``value_col="r_precost"`` (R2-14)."""
+
+    def stat(df):
+        return df.loc[df[score] >= df[score].quantile(0.9), value_col].mean()
+
+    p_shuffle = permutation_p(
+        stat, oos, lambda d, seed: shuffle_labels_within_bucket(d, value_col=value_col, seed=seed),
+        n=n, seed=seed)
+    p_random = permutation_p(
+        stat, oos, lambda d, seed: random_entry_outcomes(d, value_col=value_col, seed=seed),
+        n=n, seed=seed)
+    return float(p_shuffle), float(p_random)

@@ -78,11 +78,13 @@ def write_markdown(rep: dict, path: Path, meta: dict) -> None:
         "",
         f"- Top decile net R CI: lo={x['top_decile_ci_lo']:+.3f}; spread CI lo="
         f"{x['spread_ci_lo']:+.3f}; slope CI lo={x['slope_ci_lo']:+.3f}",
-        f"- Placebos: shuffle p={x['placebo_shuffle_p']:.3f}, random-entry p="
-        f"{x['placebo_random_p']:.3f}; beats control: {x['beats_control_top_decile']}",
-        f"- Cost-sorting check (R2-14, mid-to-mid R): top {_fmt_ci(diag['precost_top_ci'])}, "
-        f"spread {_fmt_ci(diag['precost_spread_ci'])}, slope {_fmt_ci(diag['precost_slope_ci'])},"
-        f" shuffle p={diag['precost_placebo_shuffle_p']:.3f}",
+        f"- Placebos (§4, on mid-to-mid R per R2-14): shuffle p={x['placebo_shuffle_p']:.3f}, "
+        f"random-entry p={x['placebo_random_p']:.3f}; beats control: "
+        f"{x['beats_control_top_decile']}",
+        f"- Net-R placebos (diagnostic only; cost sorting inflates them): shuffle p="
+        f"{diag['net_placebo_shuffle_p']:.3f}, random-entry p={diag['net_placebo_random_p']:.3f}",
+        f"- Model score on mid-to-mid R: top {_fmt_ci(diag['precost_top_ci'])}, "
+        f"spread {_fmt_ci(diag['precost_spread_ci'])}, slope {_fmt_ci(diag['precost_slope_ci'])}",
         "- Decile means (net R): "
         + ", ".join(f"{v:+.3f}" for v in rep["model"]["decile_means"].values()),
         "",
