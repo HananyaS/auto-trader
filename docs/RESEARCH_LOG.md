@@ -24,6 +24,7 @@ holdout) · trial_family · result_ref (RESULTS/… path) · notes.
 | date | run | data | verdict | what it showed |
 |---|---|---|---|---|
 | 2026-12-06 | `results/run_synthetic_20261206T161624Z/` | NULL synthetic market, 40 symbols, 501 research + 252 holdout days, full grid, 2000 boot / 1000 perm, 11 min | POWER_NOT_MET (as required by the pre-check) | Whole chain runs. On a null market the **net-R** spread, slope and both placebos "pass" (p = 0.001) purely from cost sorting. The mid-to-mid diagnostic is null (shuffle p = 0.30, all CIs straddle 0), confirming R2-14. Top-decile net CI lo = −0.18 still fails, as it should. 0/16 features flagged monotonic. The bar path is conservative vs quotes (mean −0.11R, n = 299). Benchmarks ≈ −0.27R net. PDT executed 26 trades vs 253 dropped |
+| 2026-12-06 | `results/run_synthetic_20261206T170026Z/` | same null market, after moving the §4 placebos to pre-cost R | POWER_NOT_MET | Placebos now correctly **fail** on the null market (shuffle p = 0.30, random-entry p = 0.12). The net-R versions still show p = 0.001, which is the cost-sorting artefact. The net-R **spread and slope** conditions still pass from cost sorting alone. Top-decile net CI still blocks a false PASS |
 
 ## Trials
 | date | trial_id | description | config | dataset | family | result_ref | notes |
