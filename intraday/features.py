@@ -91,6 +91,8 @@ FEATURE_REGISTRY: dict[str, tuple[str, Callable[[pd.DataFrame], pd.Series]]] = {
     "ret_1": ("price", lambda b: ret(b, 1)),
     "ret_5": ("price", lambda b: ret(b, 5)),
     "ret_15": ("price", lambda b: ret(b, 15)),
+    "ret_30": ("price", lambda b: ret(b, 30)),
+    "ret_60": ("price", lambda b: ret(b, 60)),
     "realized_vol_15": ("price", lambda b: realized_vol(b, 15)),
     "modwt_er_l1": ("price", lambda b: modwt_energy_ratio(b, level=1)),
     "modwt_er_l3": ("price", lambda b: modwt_energy_ratio(b, level=3)),

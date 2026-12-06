@@ -82,3 +82,45 @@ def average_uniqueness(trades: pd.DataFrame) -> float:
             overlaps = sum(1 for b0, b1 in intervals if b0 <= a1 and a0 <= b1)
             uniq.append(1.0 / overlaps)
     return float(np.mean(uniq)) if uniq else 1.0
+
+
+def triple_barrier_arrays(
+    idx: np.ndarray,
+    o: np.ndarray,
+    h: np.ndarray,
+    low: np.ndarray,
+    c: np.ndarray,
+    entry_time: np.datetime64,
+    entry_price: float,
+    stop: float,
+    target: float,
+    deadline: np.datetime64,
+    t_exit: np.datetime64,
+) -> LabelResult:
+    """Vectorized ``triple_barrier`` on pre-extracted numpy arrays (same rules, same result).
+
+    ``idx`` is the sorted end-stamp array (datetime64). Window = bars stamped in
+    (entry_time, deadline]; first bar with low <= stop or high > target decides; a bar with both
+    is a stop; stop fills at min(stop, bar open). Used by the pipeline for speed (§ real-scale
+    runs label ~10^6 candidates x 9 configs).
+    """
+    risk = entry_price - stop
+    s = int(np.searchsorted(idx, entry_time, side="right"))
+    e = int(np.searchsorted(idx, deadline, side="right"))
+    if e <= s:
+        return LabelResult(0.0, "forced", pd.Timestamp(deadline), False, entry_price)
+    lw, hw = low[s:e], h[s:e]
+    stop_hits = np.flatnonzero(lw <= stop)
+    tgt_hits = np.flatnonzero(hw > target)
+    ks = stop_hits[0] if stop_hits.size else None
+    kt = tgt_hits[0] if tgt_hits.size else None
+    if ks is not None and (kt is None or ks <= kt):
+        px = min(stop, float(o[s + ks]))
+        return LabelResult((px - entry_price) / risk, "stop", pd.Timestamp(idx[s + ks]),
+                           kt is not None and kt == ks, px)
+    if kt is not None:
+        return LabelResult((target - entry_price) / risk, "target", pd.Timestamp(idx[s + kt]),
+                           False, target)
+    reason = "forced" if deadline >= t_exit else "time"
+    px = float(c[e - 1])
+    return LabelResult((px - entry_price) / risk, reason, pd.Timestamp(idx[e - 1]), False, px)

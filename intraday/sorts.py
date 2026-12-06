@@ -103,16 +103,21 @@ def sort_report(
     n_bins: int = 10,
     n_boot: int = 2000,
     seed: int = 0,
+    alpha: float = 0.05,
 ) -> dict:
-    """Top-decile, top-minus-bottom, and slope CIs for one score (feature or model output)."""
+    """Top-decile, top-minus-bottom, and slope CIs for one score (feature or model output).
+
+    ``alpha`` is the two-sided CI level; pass a Bonferroni-adjusted value when scanning many
+    features (red-team R2-14).
+    """
     d = df.reset_index(drop=True)
     bins = assign_bins(d, score_col, n_bins)
     boot = _bootstrap_bin_means(d, bins, r_col, day_col, n_bins, n_boot, seed)
     return {
         "decile_means": decile_means(d, bins, r_col),
-        "top_ci": ci(boot[:, -1]),
-        "spread_ci": ci(boot[:, -1] - boot[:, 0]),
-        "slope_ci": ci(_row_slopes(boot)),
+        "top_ci": ci(boot[:, -1], alpha),
+        "spread_ci": ci(boot[:, -1] - boot[:, 0], alpha),
+        "slope_ci": ci(_row_slopes(boot), alpha),
     }
 
 

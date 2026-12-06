@@ -35,5 +35,11 @@ def select_in_play(day_table: pd.DataFrame, params: POCParams = PARAMS) -> pd.Da
     """
     df = day_table.copy()
     df = df[df["prior_close"] >= params.min_price]
-    df = df[df.apply(lambda r: is_in_play(r["rvol5"], r["gap"], params), axis=1)]
+    rv = df["rvol5"].to_numpy(dtype=float)
+    gap = df["gap"].to_numpy(dtype=float)
+    with np.errstate(invalid="ignore"):  # vectorized is_in_play (NaN RVOL5 -> excluded)
+        keep = np.isfinite(rv) & (
+            (rv >= params.rvol_star) | ((np.abs(gap) >= params.gap_star) & (rv >= params.rvol_min))
+        )
+    df = df[keep]
     return df.sort_values("rvol5", ascending=False).head(params.n_max_names)

@@ -84,6 +84,13 @@ Owner sign-off: _pending_ · Spec: `docs/intraday_spec.md` v0.4 · Red-team: `do
 | PDT budget allocation (R2-9) | **OPEN — owner must decide before first run** (default implemented: earliest qualifying signal, θ = +0.10R) |
 | Power target vs 2× cost gate (R2-11) | **OPEN — owner must decide before first run.** The synthetic pre-check at cost_r = 0.3 gives P(PASS\|+0.25R) = 0.05, bound by the 2× cost gate. Options: lower cost per R; make 2× a reported sensitivity; or restate the target edge (≈ +0.40R is detectable). Measure real median cost_r first |
 | Null replicates (R2-12) | ≥ 60 null replicates in the power pre-check (rule of three for ≤ 5%) |
+| Quote-path triggers (R2-13) | no trade prints in the pull plan ⇒ stop when bid ≤ stop (fill min(stop, bid)), target when bid > target (fill at target); trade prints used when available |
+| Pre-cost structure (R2-14) | the ESCALATE input uses mid-to-mid `r_precost`, Bonferroni α = 0.05 / n_features, and monotonic = spread AND slope CIs exclude 0 with the same sign. A cost-sorting diagnostic (the same tests on `r_precost`) is reported with every run |
+| Regime proxy & profile (R2-15) | Alpaca path: prior VIX ⇒ SPY 20-day realized vol as of D−1; `rvol_tod` NaN. Synthetic path: AR(1) VIX, flat volume profile |
+| Label family evaluation | the model selects on the primary config (s1_t60); each of the 9 configs re-labels the same selected candidates (same symbol/day/entry time) ⇒ daily-return matrix for PBO and the same-sign check |
+| Holdout seal | `holdout_seal.json` in the run directory pins the holdout day list by SHA-256 and allows one opening; a run fails at start if that directory's holdout was already opened |
+| Context features (model) | `gap` (open/prior close − 1), `quoted_spread` (modeled at t), `rvol_tod` (cumulative volume / prior-session profile at the same minute), `rvol5`, plus the price registry (adds ret_30, ret_60) |
+| Halts (§86) | no entry if no print in the last 5 min; open positions exit on the first post-reopen bar (gap-through rule) |
 | Spread model | **uncalibrated placeholder** (`pipeline.default_spread_frac`) until the quote calibration sample exists; no real-data result may be read before calibration + validation (§77-78) |
 | Cost/risk burden (R2-5) | `cost_r` reported per candidate; median cost_r must be stated in RESEARCH_LOG before the first real run |
 

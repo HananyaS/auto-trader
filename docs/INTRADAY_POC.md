@@ -16,7 +16,7 @@ intact; nothing was deleted.
 | §64-68 | `session.py` | NYSE calendar (holidays, half-days), T_exit, candidate grid |
 | §70-72 | `volatility.py` | causal ATR source (prior-day ATR14) |
 | §69, §82-84 | `labeling.py` | long-only triple barrier on end-stamped minute bars; strict target, gap-through stops, same-bar → stop; uniqueness |
-| §3 | `pipeline.py` | candidates → features + gross/net R + `cost_r`/`cost_r_ex_ante` per in-play name-day |
+| §3 | `pipeline.py` | candidates → features + context (gap, quoted spread, RVOL-by-TOD, RVOL5) + pre-cost/gross/net R + `cost_r`/`cost_r_ex_ante` per in-play name-day, for the 9-config label family; halt guard |
 | §75-78 | `spread.py` | stratified spread model + stop-event tail + validation gate |
 | §79-88 | `fills.py` | entry limit, stop never-better, impact term, conservatism checks |
 | §90, §94 | `features.py` | causal feature registry + `causality_ok` |
@@ -28,7 +28,10 @@ intact; nothing was deleted.
 | §109 | `regime.py` | VIX-tercile regimes (ex-ante thresholds) |
 | §4 | `stats.py`, `pass_rule.py` | DSR, PBO/CSCV; PASS/ESCALATE/STOP/INCONCLUSIVE/POWER_NOT_MET |
 | §114 | `trial_log.py` | append-only trial ledger; DSR trial count |
-| — | `synth.py` | synthetic bars and candidate books (tests, power runs) |
+| §79-86, H2 | `quotepath.py` | quote-path fills (latency, entry limit, bid-proxy stop/target, R2-13) + bar-vs-quote conservatism check |
+| §2-§4 | `run_poc.py` | **end-to-end orchestrator** over any `DataSource`: holdout seal → in-play + control → 9-config labels → GBM walk-forward → sorts/placebos/control/benchmarks → PDT sim + 2× costs → years/regimes/DSR/PBO/same-sign → holdout (once) → fill check → verdict + report |
+| §2 | `alpaca_source.py` | Alpaca-backed `DataSource` (cached, resumable, page-charged to the shared rate limit) + `alpaca_universe` (active + inactive assets) |
+| — | `synth.py` | synthetic bars, candidate books, `SyntheticMarket` (deterministic `DataSource`) |
 
 Conventions: bars are **end-stamped, naive US/Eastern** (R2-1); prices RAW; all R values are per
 share relative to the stop distance; `r` is net of costs, `r_gross` before costs.
@@ -36,10 +39,15 @@ share relative to the stop distance; `r` is net of costs, `r_gross` before costs
 ## How to run
 ```bash
 python3 -m pip install -e ".[dev]"
-python3 -m pytest tests/intraday          # offline, synthetic, ~30 s
+OMP_NUM_THREADS=1 python3 -m pytest tests/intraday     # offline, synthetic
 python3 scripts/intraday_power.py --reps 20 --research-days 1500 --holdout-days 252
+# end-to-end on the synthetic NULL market (identical code path to the real run)
+OMP_NUM_THREADS=2 python3 scripts/intraday_run.py --source synthetic
+# real data (session with egress to data.alpaca.markets, keys in .env, ≤100 req/min)
+OMP_NUM_THREADS=2 python3 scripts/intraday_run.py --source alpaca --start 2019-01-02 --end 2025-12-31
 ```
-Set `OMP_NUM_THREADS` when running power analyses next to other work (HistGradientBoosting
+Each run writes `docs/results/run_<source>_<stamp>/` with `REPORT.md`, `report.json`, its own
+`trials.jsonl` (DSR count) and `holdout_seal.json`. Set `OMP_NUM_THREADS` (HistGradientBoosting
 busy-waits; oversubscription slowed one run 20×).
 
 ## Order of operations before any real result is read (spec §3 D, §114)

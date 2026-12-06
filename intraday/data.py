@@ -20,6 +20,7 @@ import pandas as pd
 from intraday.pipeline import to_end_stamped_et
 
 REQ_PER_MIN = 200  # Alpaca free plan (§49)
+PAGE_ROWS = 10_000  # Alpaca market-data max rows per page
 RATE_ENV = "ALPACA_DATA_REQ_PER_MIN"  # set lower when the account is shared with live trading
 
 
@@ -131,17 +132,42 @@ class AlpacaSource:
             feed=DataFeed.SIP,
             adjustment=Adjustment.RAW,
         )
-        return split_bars_frame(self.client.get_stock_bars(req).df)
+        df = self.client.get_stock_bars(req).df
+        self._charge_pages(df)
+        return split_bars_frame(df)
+
+    def daily_bars(self, symbols, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+        """RAW SIP daily bars -> long frame (symbol, day [naive date], OHLCV)."""
+        from alpaca.data.enums import Adjustment, DataFeed
+        from alpaca.data.requests import StockBarsRequest
+        from alpaca.data.timeframe import TimeFrame
+
+        self.limiter.acquire()
+        req = StockBarsRequest(
+            symbol_or_symbols=list(symbols), timeframe=TimeFrame.Day, start=start, end=end,
+            feed=DataFeed.SIP, adjustment=Adjustment.RAW,
+        )
+        df = self.client.get_stock_bars(req).df
+        self._charge_pages(df)
+        return split_daily_frame(df)
 
     def quotes(self, symbol: str, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
-        """SIP NBBO quotes for one name-day, index = naive-ET exchange timestamp."""
+        """SIP NBBO quotes for one name-day window, index = naive-ET exchange timestamp."""
         from alpaca.data.enums import DataFeed
         from alpaca.data.requests import StockQuotesRequest
 
         self.limiter.acquire()
         req = StockQuotesRequest(symbol_or_symbols=symbol, start=start, end=end, feed=DataFeed.SIP)
         df = self.client.get_stock_quotes(req).df
+        self._charge_pages(df)
         return normalize_quotes(df)
+
+    def _charge_pages(self, df) -> None:
+        """alpaca-py follows next_page_token internally (one HTTP request per PAGE_ROWS rows);
+        charge the extra pages to the limiter after the fact so the shared-account budget holds."""
+        n = 0 if df is None else len(df)
+        for _ in range(max(0, math.ceil(n / PAGE_ROWS) - 1)):
+            self.limiter.acquire()
 
 
 def split_bars_frame(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
@@ -153,6 +179,19 @@ def split_bars_frame(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
         g = g.droplevel(0)[["open", "high", "low", "close", "volume"]]
         out[str(sym)] = to_end_stamped_et(g)
     return out
+
+
+def split_daily_frame(df: pd.DataFrame) -> pd.DataFrame:
+    """alpaca-py daily BarSet.df -> long frame keyed by (symbol, ET session date)."""
+    cols = ["symbol", "day", "open", "high", "low", "close", "volume"]
+    if df is None or df.empty:
+        return pd.DataFrame(columns=cols)
+    d = df.reset_index()
+    ts = pd.DatetimeIndex(d["timestamp"])
+    if ts.tz is None:
+        ts = ts.tz_localize("UTC")
+    d["day"] = ts.tz_convert("America/New_York").tz_localize(None).normalize()
+    return d[cols]
 
 
 def normalize_quotes(df: pd.DataFrame) -> pd.DataFrame:
