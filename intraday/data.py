@@ -20,6 +20,20 @@ import pandas as pd
 from intraday.pipeline import to_end_stamped_et
 
 REQ_PER_MIN = 200  # Alpaca free plan (§49)
+RATE_ENV = "ALPACA_DATA_REQ_PER_MIN"  # set lower when the account is shared with live trading
+
+
+def configured_rate(default: int = REQ_PER_MIN) -> int:
+    """Requests/min budget for POC pulls: $ALPACA_DATA_REQ_PER_MIN if set (1..200), else 200."""
+    import os
+
+    raw = os.getenv(RATE_ENV, "").strip()
+    if not raw:
+        return default
+    val = int(raw)
+    if not 1 <= val <= REQ_PER_MIN:
+        raise ValueError(f"{RATE_ENV} must be in 1..{REQ_PER_MIN}, got {val}")
+    return val
 
 
 # --- rate limiting -------------------------------------------------------------
@@ -98,7 +112,7 @@ class AlpacaSource:
                 os.environ["ALPACA_API_KEY"], os.environ["ALPACA_SECRET_KEY"]
             )
         self.client = client
-        self.limiter = limiter or RateLimiter()
+        self.limiter = limiter or RateLimiter(per_minute=configured_rate())
 
     def minute_bars(
         self, symbols, start: pd.Timestamp, end: pd.Timestamp

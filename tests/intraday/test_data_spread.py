@@ -186,3 +186,15 @@ def test_spread_model_plugs_into_pipeline():
     nonstops = df[df["exit_reason"] != "stop"]
     if len(stops) and len(nonstops):
         assert stops["cost_r"].mean() > nonstops["cost_r"].mean()  # stop tail charged
+
+
+def test_configured_rate_for_shared_account(monkeypatch):
+    from intraday.data import RATE_ENV, configured_rate
+
+    monkeypatch.delenv(RATE_ENV, raising=False)
+    assert configured_rate() == 200
+    monkeypatch.setenv(RATE_ENV, "100")
+    assert configured_rate() == 100
+    monkeypatch.setenv(RATE_ENV, "500")  # above the plan limit -> rejected
+    with pytest.raises(ValueError):
+        configured_rate()
